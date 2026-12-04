@@ -18,25 +18,22 @@ CANONICAL = ROOT / "scripts/kubeconform.sh"
 def simulate_upgrade(script: str, *, moves_current: bool) -> None:
     with tempfile.TemporaryDirectory(prefix="k3s-cilium-upgrade-") as directory:
         root = pathlib.Path(directory)
-        cni_parent = root / "opt/cni"
-        cni = cni_parent / "bin"
         data = root / "var/lib/rancher/k3s/data"
         old = data / "old/bin"
         new = data / "new/bin"
-        for path in (cni_parent, old, new):
+        for path in (old, new):
             path.mkdir(parents=True)
-        cni.symlink_to(old)
-        source = cni / "cilium-cni"
+        source = old / "cilium-cni"
         source.write_text("cilium")
         source.chmod(0o755)
         (old / "loopback").write_text("loopback")
         (old / "loopback").chmod(0o755)
         (new / "loopback").write_text("loopback")
         (new / "loopback").chmod(0o755)
-        (data / "current").symlink_to(old.parent)
+        (data / "current").symlink_to("/var/lib/rancher/k3s/data/old")
         upgrade = root / "upgrade.sh"
         upgrade.write_text(
-            '#!/bin/sh\nset -eu\nrm "$HOST_ROOT/var/lib/rancher/k3s/data/current"\nln -s "$HOST_ROOT/var/lib/rancher/k3s/data/new" "$HOST_ROOT/var/lib/rancher/k3s/data/current"\n'
+            '#!/bin/sh\nset -eu\nrm "$HOST_ROOT/var/lib/rancher/k3s/data/current"\nln -s "/var/lib/rancher/k3s/data/new" "$HOST_ROOT/var/lib/rancher/k3s/data/current"\n'
             if moves_current
             else "#!/bin/sh\nexit 0\n"
         )
@@ -91,9 +88,10 @@ def main() -> None:
         for contract in (
             "HOST_ROOT:-/host",
             "UPGRADE_SCRIPT:-/bin/upgrade.sh",
-            '"$host_root/opt/cni/bin/cilium-cni"',
-            '"$upgrade_script" upgrade',
-            '"$host_root/var/lib/rancher/k3s/data/current"',
+            'current_link="$host_root/var/lib/rancher/k3s/data/current"',
+            'target=$(readlink "$current_link")',
+            '/*) printf \'%s%s\\n\' "$host_root" "$target" ;;',
+            'source="$before/bin/cilium-cni"',
             "WAIT_ATTEMPTS:-120",
             "WAIT_SECONDS:-1",
             '[ "$current" != "$before" ] && [ -x "$current/bin/loopback" ]',
