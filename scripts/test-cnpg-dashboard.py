@@ -16,8 +16,8 @@ import yaml
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 RELEASE = ROOT / "kubernetes/apps/postgres/cloudnative-pg/app/helmrelease.yaml"
 SOURCE = ROOT / "kubernetes/flux/repositories/helm/cloudnative-pg-charts.yaml"
-CHART_URL = "https://github.com/cloudnative-pg/charts/releases/download/cloudnative-pg-v0.29.2/cloudnative-pg-0.29.2.tgz"
-CHART_SHA256 = "9df3f074ecaa8af10277ad155899470618ea9a565d7c7c48187bdc7887655960"
+CHART_URL = "https://github.com/cloudnative-pg/charts/releases/download/cloudnative-pg-v0.30.0/cloudnative-pg-0.30.0.tgz"
+CHART_SHA256 = "993da831f6ef8dd38b8d22da88a4c21fc4d5a520c02a1ceee4cde4f593e77c3c"
 
 
 class UniqueKeyLoader(yaml.SafeLoader):
@@ -46,7 +46,7 @@ class CloudNativePGDashboardTests(unittest.TestCase):
             "https://raw.githubusercontent.com/cloudnative-pg/charts/gh-pages",
             source["spec"]["url"],
         )
-        self.assertEqual("0.29.2", release["spec"]["chart"]["spec"]["version"])
+        self.assertEqual("0.30.0", release["spec"]["chart"]["spec"]["version"])
         dashboard = release["spec"]["values"]["monitoring"]["grafanaDashboard"]
         self.assertTrue(dashboard["create"])
         self.assertEqual("monitoring", dashboard["namespace"])
@@ -56,7 +56,7 @@ class CloudNativePGDashboardTests(unittest.TestCase):
         self.assertEqual("", dashboard["sidecarLabelValue"])
 
     def test_exact_pinned_chart_renders_one_discoverable_official_dashboard(self):
-        archive = pathlib.Path(tempfile.gettempdir()) / "cloudnative-pg-0.29.1.tgz"
+        archive = pathlib.Path(tempfile.gettempdir()) / "cloudnative-pg-0.30.0.tgz"
         if not archive.exists() or hashlib.sha256(archive.read_bytes()).hexdigest() != CHART_SHA256:
             with urllib.request.urlopen(CHART_URL, timeout=30) as response:
                 archive.write_bytes(response.read())
