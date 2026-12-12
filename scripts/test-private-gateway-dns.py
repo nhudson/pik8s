@@ -14,11 +14,13 @@ for prefix, suffix in (("", ""), ("bootstrap/templates/", ".j2")):
     app = load("kubernetes/apps/network/k8s-gateway/app/helmrelease.yaml")
     spec = app["spec"]
     assert spec.get("chartRef") == {
-        "kind": "OCIRepository", "name": "k8s-gateway", "namespace": "flux-system",
+        "kind": "OCIRepository", "name": "k8s-gateway-oci", "namespace": "flux-system",
     }, "private DNS must use the maintained OCI chart"
     assert "chart" not in spec
     source = load("kubernetes/flux/repositories/oci/k8s-gateway.yaml")
-    assert (source["kind"], source["metadata"]["name"]) == ("OCIRepository", "k8s-gateway")
+    assert (source["kind"], source["metadata"]["name"]) == ("OCIRepository", "k8s-gateway-oci")
+    legacy = load("kubernetes/flux/repositories/helm/k8s-gateway.yaml")
+    assert legacy["metadata"]["name"] != source["metadata"]["name"], "flux-local source names must be unique across kinds"
     assert source["spec"]["url"] == "oci://codeberg.org/k8s-gateway/charts/k8s-gateway"
     assert source["spec"]["ref"].get("tag", "").startswith("4.")
     sources = load("kubernetes/flux/repositories/oci/kustomization.yaml")
