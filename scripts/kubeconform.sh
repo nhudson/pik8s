@@ -22,6 +22,7 @@ python3 ./scripts/test-flux-monitoring.py
 python3 ./scripts/test-observability-dashboards.py
 python3 ./scripts/test-storage-observability.py
 python3 ./scripts/test-media-exportarr.py
+python3 ./scripts/test-private-gateway-dns.py
 python3 ./scripts/validate-prometheus-rules.py
 
 kustomize_args=("--load-restrictor=LoadRestrictionsNone")
