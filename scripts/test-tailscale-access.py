@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Contract tests for identity-aware API and HA subnet access."""
+"""Contract tests for Tailscale API, subnet, and media access."""
 
 from __future__ import annotations
 
 import ipaddress
 import runpy
+import subprocess
 from pathlib import Path
 
 import yaml
@@ -20,7 +21,35 @@ def load_yaml(name: str) -> dict:
         return yaml.safe_load(stream)
 
 
+def check_media_ingress(app: str) -> None:
+    app_dir = ROOT / "kubernetes/apps/media" / app / "app"
+    rendered = subprocess.check_output(
+        ["kustomize", "build", str(app_dir), "--load-restrictor=LoadRestrictionsNone"],
+        text=True,
+    )
+    ingresses = [doc for doc in yaml.safe_load_all(rendered) if doc and doc["kind"] == "Ingress"]
+    assert len(ingresses) == 1, f"{app} must render one Tailscale Ingress"
+    ingress = ingresses[0]
+    assert ingress["apiVersion"] == "networking.k8s.io/v1"
+    metadata = ingress["metadata"]
+    assert (metadata["name"], metadata["namespace"]) == (app, "media")
+    # Dedicated policy scope; don't inherit the shared proxy tag or enable Funnel.
+    assert metadata["annotations"] == {"tailscale.com/tags": "tag:k8s-media"}
+    spec = ingress["spec"]
+    assert spec["ingressClassName"] == "tailscale"
+    assert spec["tls"] == [{"hosts": [app]}]
+    expected_path = {
+        "path": "/",
+        "pathType": "Prefix",
+        "backend": {"service": {"name": app, "port": {"name": "http"}}},
+    }
+    assert spec["rules"] == [{"http": {"paths": [expected_path]}}]
+
+
 def main() -> None:
+    for app in ("sonarr", "radarr"):
+        check_media_ingress(app)
+
     release = load_yaml("helmrelease.yaml")
     proxy_config = release["spec"]["values"]["apiServerProxyConfig"]
     # Impersonation RBAC is required by the dedicated ProxyGroup. Keeping the
@@ -100,7 +129,7 @@ def main() -> None:
     nested_sources = nested_patch["spec"]["postBuild"]["substituteFrom"]
     assert {source["name"] for source in nested_sources} >= {"tailscale-settings"}
 
-    print("PASS: Tailscale API proxy, impersonation, route indirection, and HA contracts")
+    print("PASS: Tailscale API proxy, impersonation, subnet HA, and media ingress contracts")
 
 
 if __name__ == "__main__":
