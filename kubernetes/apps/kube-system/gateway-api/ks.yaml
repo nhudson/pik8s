@@ -9,7 +9,7 @@ spec:
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app
-  path: ./config/crd/experimental
+  path: ./config/crd # Upstream standard channel entry point
   prune: false # CRDs should never be auto-pruned
   sourceRef:
     kind: GitRepository

@@ -11,4 +11,5 @@ spec:
     tag: v1.7.1
   ignore: |
     /*
-    !/config/crd/experimental
+    !/config/crd/kustomization.yaml
+    !/config/crd/standard
