@@ -110,6 +110,40 @@ split-DNS nameserver for `<INTERNAL_DOMAIN>` pointing to
 approved group alone can reach that resolver. Do not enable global nameservers
 or replace unrelated tailnet DNS settings.
 
+## Sonarr and Radarr HTTPS ingress
+
+The two standalone Tailscale Ingress objects use `tag:k8s-media` and route to
+existing ClusterIP Services. They do not use Funnel or change the internal
+Gateway routes. The apps use external authentication, so treat tailnet access
+to these proxies as access to the apps themselves.
+
+Before merge, the tailnet owner must configure the dedicated tag and a grant
+for the intended users. Merge the following into the existing policy, replace
+the source placeholder locally, and validate both an allowed and a denied
+identity. Check existing wildcard grants and ACLs, which can also grant access.
+
+```json
+{
+  "tagOwners": {
+    "tag:k8s-media": ["tag:k8s-operator"]
+  },
+  "grants": [
+    {
+      "src": ["group:<APPROVED_MEDIA_USERS>"],
+      "dst": ["tag:k8s-media"],
+      "ip": ["tcp:443"]
+    }
+  ]
+}
+```
+
+Enable tailnet HTTPS before deployment if it is not already enabled. Tailscale
+HTTPS certificate names appear in public Certificate Transparency logs; this
+does not make the apps publicly reachable. After reconciliation, read the
+HTTPS names from the Ingress addresses and verify each through an allowed
+tailnet client. To roll back, revert the Ingress change and verify Flux prunes
+both proxies without changing the existing Gateway routes.
+
 ## Post-merge verification
 
 ```sh
